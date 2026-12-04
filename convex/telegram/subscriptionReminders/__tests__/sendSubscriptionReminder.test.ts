@@ -11,18 +11,18 @@ const MUTED = REMINDER_KINDS.filter(isKindMuted);
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  process.env.TELEGRAM_BOT_TOKEN = "test-token";
-  delete process.env.TELEGRAM_FALLBACK_ROLE;
-  delete process.env.TELEGRAM_CHAT_ID;
+  vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token");
+  vi.stubEnv("TELEGRAM_FALLBACK_ROLE", undefined);
+  vi.stubEnv("TELEGRAM_CHAT_ID", undefined);
   fetchMock = vi.fn(async () =>
     new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 }),
   );
-  global.fetch = fetchMock as unknown as typeof fetch;
+  vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
-  delete process.env.TELEGRAM_BOT_TOKEN;
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 /** Seed an assigned chat for every muted role, so a missing guard would actually send. */
@@ -51,7 +51,7 @@ describe.skipIf(MUTED.length === 0)("muted subscription reminders", () => {
   });
 
   it.each(MUTED)("sender skips %s even with no token and no chat assigned", async (kind) => {
-    delete process.env.TELEGRAM_BOT_TOKEN;
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", undefined);
     const t = convexTest(schema, modules);
     await expect(t.action(fns.sendSubscriptionReminder, { kind })).resolves.toEqual({ sent: false });
   });
