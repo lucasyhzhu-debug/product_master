@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { roleForKind, REMINDER_KINDS } from "../kinds";
+import { roleForKind, isKindMuted, REMINDER_KINDS } from "../kinds";
 import { subscriptionSlotKey } from "../../deliveryReceipts";
 
 describe("roleForKind", () => {
@@ -13,6 +13,17 @@ describe("roleForKind", () => {
   });
   it("REMINDER_KINDS lists all six", () => {
     expect(REMINDER_KINDS).toHaveLength(6);
+  });
+});
+
+describe("isKindMuted", () => {
+  it("mutes the 5 subscription-ops kinds", () => {
+    for (const k of ["confirm-next-week","invoice-due","today-deliveries","change-cutoff","reconcile"] as const) {
+      expect(isKindMuted(k)).toBe(true);
+    }
+  });
+  it("keeps the founders delivery-progress summary on", () => {
+    expect(isKindMuted("weekly-delivery-progress")).toBe(false);
   });
 });
 

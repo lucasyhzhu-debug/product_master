@@ -6,7 +6,7 @@ import { internal } from "../../_generated/api";
 import { sendTelegramHtml } from "../../lib/telegramHtml";
 import { RESILIENT_MAX_ATTEMPTS, resilientRetryDelayMs, isTransientError } from "../cronRetry";
 import { subscriptionSlotKey } from "../deliveryReceipts";
-import { roleForKind, type ReminderKind } from "./kinds";
+import { roleForKind, isKindMuted, type ReminderKind } from "./kinds";
 import {
   formatConfirmReminder,
   formatInvoiceDueReminder,
@@ -50,7 +50,9 @@ async function buildMessage(ctx: ActionCtx, kind: ReminderKind): Promise<string[
 export const sendSubscriptionReminder = internalAction({
   args: { kind: KIND },
   // Explicit return type breaks circular type inference (same reason as sendSalesSummary).
-  handler: async (ctx, args): Promise<{ sent: true }> => {
+  handler: async (ctx, args): Promise<{ sent: boolean }> => {
+    // Muted role (see MUTED_ROLES in kinds.ts) — skip before touching token/chat.
+    if (isKindMuted(args.kind)) return { sent: false };
     const token = process.env.TELEGRAM_BOT_TOKEN;
     if (!token) throw new Error("Telegram env var missing (TELEGRAM_BOT_TOKEN)");
     // Fail-fast if no chat assigned (ship-dark) — mirrors sendSalesSummary.
@@ -137,6 +139,7 @@ export const sendSubscriptionReminderResilient = internalAction({
 export const watchdogSubscriptionReminder = internalAction({
   args: { kind: KIND },
   handler: async (ctx, args): Promise<void> => {
+    if (isKindMuted(args.kind)) return; // muted kinds never write a receipt — don't re-fire
     const slotKey = subscriptionSlotKey(args.kind, Date.now());
     const delivered = await ctx.runQuery(
       internal.telegram.deliveryReceipts.wasDelivered,
