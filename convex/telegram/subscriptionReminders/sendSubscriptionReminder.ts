@@ -6,7 +6,7 @@ import { internal } from "../../_generated/api";
 import { sendTelegramHtml } from "../../lib/telegramHtml";
 import { RESILIENT_MAX_ATTEMPTS, resilientRetryDelayMs, isTransientError } from "../cronRetry";
 import { subscriptionSlotKey } from "../deliveryReceipts";
-import { roleForKind, type ReminderKind } from "./kinds";
+import { roleForKind, isKindMuted, type ReminderKind } from "./kinds";
 import {
   formatConfirmReminder,
   formatInvoiceDueReminder,
@@ -38,19 +38,29 @@ async function buildMessage(ctx: ActionCtx, kind: ReminderKind): Promise<string[
   }
 }
 
+function logMuted(fn: string, kind: ReminderKind): void {
+  console.info(`[${fn}] kind=${kind} is muted (MUTED_REMINDER_ROLES in kinds.ts); skipping`);
+}
+
 // ─── sendSubscriptionReminder ────────────────────────────────────────────────
 
 /**
  * Core send action. Resolves the destination chat, builds the HTML message, sends
  * it, and records a delivery receipt. Mirrors sendSalesSummary structure:
- * - Fail-fast on missing token or unassigned chat (ship-dark / misconfiguration).
+ * - Muted kind (isKindMuted, see MUTED_REMINDER_ROLES in kinds.ts) → logs and
+ *   returns { sent: false } BEFORE reading the token or chat.
+ * - Otherwise fail-fast on missing token or unassigned chat (ship-dark / misconfiguration).
  * - Receipt recording is best-effort: a failure there must NOT cause the resilient
  *   wrapper to retry (the message already went out — a retry would double-post).
  */
 export const sendSubscriptionReminder = internalAction({
   args: { kind: KIND },
   // Explicit return type breaks circular type inference (same reason as sendSalesSummary).
-  handler: async (ctx, args): Promise<{ sent: true }> => {
+  handler: async (ctx, args): Promise<{ sent: boolean }> => {
+    if (isKindMuted(args.kind)) {
+      logMuted("sendSubscriptionReminder", args.kind);
+      return { sent: false };
+    }
     const token = process.env.TELEGRAM_BOT_TOKEN;
     if (!token) throw new Error("Telegram env var missing (TELEGRAM_BOT_TOKEN)");
     // Fail-fast if no chat assigned (ship-dark) — mirrors sendSalesSummary.
@@ -98,10 +108,15 @@ export const sendSubscriptionReminder = internalAction({
  *
  * Retry safety: a transient error can only escape before the send (at
  * getChatIdByRole / buildMessage runQueries), so retrying never double-posts.
+ * Muted kinds return before starting the nested sender action.
  */
 export const sendSubscriptionReminderResilient = internalAction({
   args: { kind: KIND, attempt: v.optional(v.number()) },
   handler: async (ctx, args): Promise<void> => {
+    if (isKindMuted(args.kind)) {
+      logMuted("sendSubscriptionReminderResilient", args.kind);
+      return;
+    }
     const attempt = args.attempt ?? 0;
     try {
       await ctx.runAction(
@@ -133,10 +148,16 @@ export const sendSubscriptionReminderResilient = internalAction({
  * delivery receipt exists for the slot, re-fires the resilient sender. Covers the
  * gap where the primary run AND its scheduled retry both die to a platform-level
  * transient (incident 2026-06-02). See watchdogSalesSummary for the same rationale.
+ * Muted kinds return before the receipt check — they never write one, so
+ * re-firing would be pointless.
  */
 export const watchdogSubscriptionReminder = internalAction({
   args: { kind: KIND },
   handler: async (ctx, args): Promise<void> => {
+    if (isKindMuted(args.kind)) {
+      logMuted("watchdogSubscriptionReminder", args.kind);
+      return;
+    }
     const slotKey = subscriptionSlotKey(args.kind, Date.now());
     const delivered = await ctx.runQuery(
       internal.telegram.deliveryReceipts.wasDelivered,

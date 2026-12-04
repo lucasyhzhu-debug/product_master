@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { roleForKind, REMINDER_KINDS } from "../kinds";
+import { roleForKind, isKindMuted, REMINDER_KINDS, MUTED_REMINDER_ROLES } from "../kinds";
 import { subscriptionSlotKey } from "../../deliveryReceipts";
 
 describe("roleForKind", () => {
@@ -13,6 +13,22 @@ describe("roleForKind", () => {
   });
   it("REMINDER_KINDS lists all six", () => {
     expect(REMINDER_KINDS).toHaveLength(6);
+  });
+});
+
+// State-agnostic on purpose: un-muting a role (removing it from MUTED_REMINDER_ROLES)
+// must not need a test edit. Guard behaviour lives in sendSubscriptionReminder.test.ts.
+describe("isKindMuted", () => {
+  it("mutes exactly the kinds whose role is in MUTED_REMINDER_ROLES", () => {
+    for (const k of REMINDER_KINDS) {
+      expect(isKindMuted(k), k).toBe(MUTED_REMINDER_ROLES.has(roleForKind(k)));
+    }
+  });
+  it("every muted role is one a reminder kind actually routes to (no stale entries)", () => {
+    const routed = new Set(REMINDER_KINDS.map(roleForKind));
+    for (const role of MUTED_REMINDER_ROLES) {
+      expect(routed.has(role), role).toBe(true);
+    }
   });
 });
 

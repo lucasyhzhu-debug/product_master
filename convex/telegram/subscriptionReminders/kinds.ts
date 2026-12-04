@@ -26,3 +26,21 @@ const ROLE_FOR_KIND: Record<ReminderKind, TelegramRole> = {
 export function roleForKind(kind: ReminderKind): TelegramRole {
   return ROLE_FOR_KIND[kind];
 }
+
+/** Roles whose SUBSCRIPTION REMINDERS are switched off. Scope: only the kinds in
+ *  REMINDER_KINDS — other sends to these chats (e.g. manual announcements) are
+ *  unaffected. Any new kind routed to a muted role is muted from day one (the
+ *  sender logs "muted" so it's discoverable). Crons stay registered and the
+ *  resilient wrapper, sender and watchdog all no-op for a muted kind.
+ *  2026-12-04: both roles muted at owner request (all 6 subscription reminders).
+ *  To re-enable, remove "subscription-ops" (5 ops nudges) and/or "founders"
+ *  (daily delivery-progress summary). Deploy outside the 15 min after a reminder
+ *  slot, or that slot's watchdog finds no receipt and posts it late. */
+export const MUTED_REMINDER_ROLES: ReadonlySet<TelegramRole> = new Set<TelegramRole>([
+  "subscription-ops",
+  "founders",
+]);
+
+export function isKindMuted(kind: ReminderKind): boolean {
+  return MUTED_REMINDER_ROLES.has(roleForKind(kind));
+}

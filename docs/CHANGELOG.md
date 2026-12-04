@@ -19,6 +19,20 @@ After merging any code change, add a new entry with:
 
 ---
 
+## [2.4.3] — 2026-12-04 — Subscription Telegram reminders switched off
+
+**For the team:** The bot no longer posts subscription reminders to Telegram — neither the 5 ops reminders (confirm next week, invoice due, today's deliveries, change cutoff, reconcile) nor the founders' daily delivery-progress summary. Turned off at the owner's request; the schedules stay in place so they can be switched back on with a one-line change.
+
+**What changed (backend-only, no schema change):**
+- New exported `MUTED_REMINDER_ROLES` set + `isKindMuted(kind)` in `convex/telegram/subscriptionReminders/kinds.ts`, currently `["subscription-ops", "founders"]`. Scope is reminder kinds only — manual announcements to those chats still send. A future kind routed to a muted role is muted too.
+- The resilient wrapper, `sendSubscriptionReminder` (returns `{ sent: false }`) and `watchdogSubscriptionReminder` all return before any token, chat, query or receipt work, and each logs a `muted … skipping` info line.
+- The 12 crons stay registered (the cron tests still guard their schedules); a muted run is a no-op.
+- Tests are state-agnostic: un-muting needs no test edit.
+
+**To re-enable:** remove `"subscription-ops"` (ops reminders) and/or `"founders"` (delivery-progress summary) from `MUTED_REMINDER_ROLES` and merge. Avoid deploying in the 15 minutes after a reminder slot (07:05 / 12:30 / 18:00 WIB daily, Sun 17:00, Mon 08:30 / 09:00), or that slot's watchdog finds no receipt and posts it late.
+
+**Files:** `convex/telegram/subscriptionReminders/kinds.ts`, `convex/telegram/subscriptionReminders/sendSubscriptionReminder.ts` (+ `kinds.test.ts`, new `sendSubscriptionReminder.test.ts`).
+
 ## [2.4.2] — 2026-07-16 — QRIS webhook hardening (security review)
 
 **For the team:** Behind-the-scenes security hardening of how we record QRIS payments — no visible change. It closes gaps a security review found before we connect the shared-payment-account routing: a refund can no longer be mistaken for a payment, a guessed order number can't be forced "paid", duplicate/replayed callbacks can't overwrite the original payment record, and the payment endpoint can require a second shared secret.
