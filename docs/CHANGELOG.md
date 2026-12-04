@@ -19,6 +19,19 @@ After merging any code change, add a new entry with:
 
 ---
 
+## [2.4.3] — 2026-12-04 — Subscription Telegram reminders switched off
+
+**For the team:** The bot no longer posts subscription reminders to Telegram — neither the 5 ops reminders (confirm next week, invoice due, today's deliveries, change cutoff, reconcile) nor the founders' daily delivery-progress summary. Turned off at the owner's request; the schedules stay in place so they can be switched back on with a one-line change.
+
+**What changed (backend-only, no schema change):**
+- New `MUTED_ROLES` set + `isKindMuted(kind)` in `convex/telegram/subscriptionReminders/kinds.ts`, currently `["subscription-ops", "founders"]`.
+- `sendSubscriptionReminder` returns `{ sent: false }` for a muted kind before reading the token or chat; `watchdogSubscriptionReminder` returns early so it doesn't re-fire a reminder that never writes a receipt.
+- The 12 crons stay registered (the cron tests still guard their schedules); a muted run is a no-op.
+
+**To re-enable:** remove `"subscription-ops"` (ops reminders) and/or `"founders"` (delivery-progress summary) from `MUTED_ROLES` and merge.
+
+**Files:** `convex/telegram/subscriptionReminders/kinds.ts`, `convex/telegram/subscriptionReminders/sendSubscriptionReminder.ts` (+ `kinds.test.ts`).
+
 ## [2.4.2] — 2026-07-16 — QRIS webhook hardening (security review)
 
 **For the team:** Behind-the-scenes security hardening of how we record QRIS payments — no visible change. It closes gaps a security review found before we connect the shared-payment-account routing: a refund can no longer be mistaken for a payment, a guessed order number can't be forced "paid", duplicate/replayed callbacks can't overwrite the original payment record, and the payment endpoint can require a second shared secret.

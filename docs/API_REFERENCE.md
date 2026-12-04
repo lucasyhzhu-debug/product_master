@@ -3281,7 +3281,7 @@ sendSubscriptionReminderResilient({ kind, attempt? })  // internalAction: transi
 watchdogSubscriptionReminder({ kind })        // internalAction: re-fire if no receipt for the slot
 ```
 
-Reuses `cronRetry.ts` and `deliveryReceipts.ts`. Fails fast (ship-dark) when no chat is assigned for the kind's role. Messages are chunked under Telegram's 4096-char limit with a partial-send breadcrumb (mirrors `sendSalesSummary`). Registered by 12 crons in `convex/crons.ts` (6 primary + 6 watchdog, UTC-minute-unique — asserted by `convex/crons.test.ts`).
+Reuses `cronRetry.ts` and `deliveryReceipts.ts`. **Muting:** `isKindMuted(kind)` (from `MUTED_ROLES` in `kinds.ts`) makes the sender return `{ sent: false }` and the watchdog return early; as of 2.4.3 both `subscription-ops` and `founders` are muted. Fails fast (ship-dark) when no chat is assigned for the kind's role. Messages are chunked under Telegram's 4096-char limit with a partial-send breadcrumb (mirrors `sendSalesSummary`). Registered by 12 crons in `convex/crons.ts` (6 primary + 6 watchdog, UTC-minute-unique — asserted by `convex/crons.test.ts`).
 
 ---
 
