@@ -17,13 +17,10 @@ describe("roleForKind", () => {
 });
 
 describe("isKindMuted", () => {
-  it("mutes the 5 subscription-ops kinds", () => {
-    for (const k of ["confirm-next-week","invoice-due","today-deliveries","change-cutoff","reconcile"] as const) {
-      expect(isKindMuted(k)).toBe(true);
+  it("mutes all six subscription reminder kinds (subscription-ops + founders)", () => {
+    for (const k of REMINDER_KINDS) {
+      expect(isKindMuted(k), k).toBe(true);
     }
-  });
-  it("keeps the founders delivery-progress summary on", () => {
-    expect(isKindMuted("weekly-delivery-progress")).toBe(false);
   });
 });
 

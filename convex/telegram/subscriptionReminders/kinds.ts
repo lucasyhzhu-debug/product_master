@@ -29,9 +29,10 @@ export function roleForKind(kind: ReminderKind): TelegramRole {
 
 /** Roles whose reminders are switched off. Crons stay registered (and the
  *  cron tests keep guarding their schedules) but the sender + watchdog no-op.
- *  2026-12-04: subscription-ops muted at owner request — remove the entry to
- *  turn the 5 ops nudges back on. Founders delivery-progress is unaffected. */
-const MUTED_ROLES: ReadonlySet<TelegramRole> = new Set<TelegramRole>(["subscription-ops"]);
+ *  2026-12-04: both roles muted at owner request (all 6 subscription reminders).
+ *  Remove "subscription-ops" to restore the 5 ops nudges, "founders" to restore
+ *  the daily delivery-progress summary. */
+const MUTED_ROLES: ReadonlySet<TelegramRole> = new Set<TelegramRole>(["subscription-ops", "founders"]);
 
 export function isKindMuted(kind: ReminderKind): boolean {
   return MUTED_ROLES.has(roleForKind(kind));
